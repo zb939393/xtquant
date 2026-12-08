@@ -689,7 +689,11 @@ Vue.component('fut-compact-rt', {
         const js = await reqJSON('/futures/exquote/minute/' + encodeURIComponent(this.code) + '?ttl=' + (force ? 0 : 3) + '&_=' + Date.now(), { cache: 'no-store' });
         const data = (js && js.data) || [];
         this.src = (js && js.src) || (js && js.ok ? 'ok' : '');
-        if(!data.length){ if(this._chart){ try{ this._chart.clear(); }catch(_){} } return; }
+        if(!data.length){
+          // 扩展行情瞬时不可用（ok:false/空数据）时不清空已画好的图，
+          // 避免「先显示、几秒后消失」；下次成功轮询自动覆盖。
+          return;
+        }
         this._rt = data;
         this.vwapParams = (js && js.vwap_params) || null;
         let total = 0;
@@ -830,7 +834,10 @@ Vue.component('fut-kline', {
         const show = this.count && this.count > 0 ? Math.min(this.count, full.length) : full.length;
         const data = full.slice(-show);
         this.src = (js && js.src) || (js && js.ok ? 'ok' : '');
-        if(!data.length){ chart.clear(); return; }
+        if(!data.length){
+          // K线同理：瞬时取数失败保留上一轮图形，避免图表闪烁消失。
+          return;
+        }
         this._lastData = data; this._lastFull = full;
         chart.setOption(buildMiniKlineOption(data, full, this.indicator), true);
         chart.resize();
